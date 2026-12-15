@@ -271,7 +271,7 @@ export default function DashboardPage() {
 
             // If this period is within tenure AND member paid the tenure fee, mark as paid
             if (f.period_month <= lastTenurePeriod && totalFee > 0 && (memberPaid >= totalTenureFee || memberPaid >= totalFee)) {
-              if (!f.paid || Number(f.amount_paid) < totalFee) {
+              if (f.collected_by == null && (!f.paid || Number(f.amount_paid) < totalFee)) {
                 return { ...f, paid: true, amount_paid: totalFee, paid_at: f.paid_at || `${m.join_date}T12:00:00.000Z` };
               }
               return f;

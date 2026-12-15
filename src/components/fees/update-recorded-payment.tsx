@@ -92,10 +92,11 @@ function UpdateRecordedPaymentDialog({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update payment');
 
+      // all_fee_records reads the cached members, so members must be fresh first.
+      await queryClient.invalidateQueries({ queryKey: ['members'] });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['all_fee_records'] }),
         queryClient.invalidateQueries({ queryKey: ['member_fees'] }),
-        queryClient.invalidateQueries({ queryKey: ['members'] }),
         queryClient.invalidateQueries({ queryKey: ['dash-fees'] }),
         queryClient.invalidateQueries({ queryKey: ['dash-recent-payment-records'] }),
         queryClient.invalidateQueries({ queryKey: ['dash-trend'] }),

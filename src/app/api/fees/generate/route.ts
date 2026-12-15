@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     // Fetch existing records for this member
     const { data: existingRecords } = await supabase
       .from('fee_records')
-      .select('id, period_month, paid, amount, amount_paid, discount')
+      .select('id, period_month, paid, amount, amount_paid, discount, collected_by')
       .eq('member_id', member.id);
 
     const dueMonth = latestDuePeriod(member.join_date, now);
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
           payment_method: 'cash',
           discount: 0,
         });
-      } else if (isTenurePaid && (!existing.paid || Number(existing.amount_paid || 0) < totalFee)) {
+      } else if (isTenurePaid && existing.collected_by == null && (!existing.paid || Number(existing.amount_paid || 0) < totalFee)) {
         idsToMarkPaid.push(existing.id);
       } else if (!existing.paid && Number(existing.amount_paid || 0) === 0 && Number(existing.amount) !== totalFee && totalFee > 0) {
         idsToUpdateAmount.push(existing.id);
@@ -274,7 +274,7 @@ export async function POST(request: Request) {
   // Fetch existing records for this month to reconcile tenure payments
   const { data: existingRecords } = await supabase
     .from('fee_records')
-    .select('id, member_id, paid, amount_paid')
+    .select('id, member_id, paid, amount, amount_paid, collected_by')
     .eq('period_month', periodMonth);
 
   const existingMap = new Map((existingRecords || []).map((r: any) => [r.member_id, r]));
@@ -286,7 +286,7 @@ export async function POST(request: Request) {
     const existing = existingMap.get(rec.member_id);
     if (!existing) {
       recordsToInsert.push(rec);
-    } else if (rec.paid && (!existing.paid || Number(existing.amount_paid || 0) < rec.amount)) {
+    } else if (rec.paid && existing.collected_by == null && (!existing.paid || Number(existing.amount_paid || 0) < rec.amount)) {
       updatesToMarkPaid.push({
         id: existing.id,
         amount_paid: rec.amount_paid,

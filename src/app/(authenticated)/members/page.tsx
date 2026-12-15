@@ -926,8 +926,9 @@ export default function MembersPage() {
         }
 
         if (fr.period_month <= lastTenurePeriod) {
-          // If within tenure and member paid their tenure fee, ensure marked as paid
-          if (isTenurePaid && (!fr.paid || Number(fr.amount_paid || 0) < totalFee)) {
+          // If within tenure and member paid their tenure fee, ensure marked as paid.
+          // Records collected or corrected by a person (collected_by set) are left as saved.
+          if (isTenurePaid && fr.collected_by == null && (!fr.paid || Number(fr.amount_paid || 0) < totalFee)) {
             tenureRecordIdsToMarkPaid.push(fr.id);
             fr.paid = true;
             fr.amount_paid = totalFee;
@@ -1135,7 +1136,7 @@ export default function MembersPage() {
             const totalTenureFee = monthlyRate * tenure + trainingFee;
             const memberPaid = Number(m.amount_paid) || 0;
             const isTenurePaid = (memberPaid >= totalTenureFee || memberPaid >= totalFee) && totalFee > 0;
-            if (fr.period_month <= lastTenurePeriod && isTenurePaid) {
+            if (fr.period_month <= lastTenurePeriod && isTenurePaid && fr.collected_by == null) {
               return;
             }
           }
