@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { formatCurrency, formatDate, formatDateTime, formatPeriodMonth } from '@/lib/format';
 import { latestDuePeriod, normalizePeriod, shouldHideFromFeeHistory, shouldOmitUnpaidCycle, calculateCycleAttendance } from '@/lib/fee-periods';
 import { useRole } from '@/hooks/use-role';
@@ -852,11 +853,12 @@ export default function MembersPage() {
   const { data: allFeeRecords = [] } = useQuery({
     queryKey: ['all_fee_records'],
     queryFn: async () => {
-      const { data: feeData, error: feeErr } = await supabase.from('fee_records')
+      // Must be complete: any month missing here is treated as unpaid below.
+      const feeData = await fetchAllRows((from, to) => supabase.from('fee_records')
         .select('id, member_id, amount, amount_paid, discount, period_month, period_end, paid, paid_at, payment_method, collected_by')
         .order('period_month', { ascending: false })
-        .limit(10000);
-      if (feeErr) throw feeErr;
+        .order('id')
+        .range(from, to));
 
       let memberData: any[] | undefined = queryClient.getQueryData<any[]>(['members']);
       if (!memberData || memberData.length === 0) {
@@ -881,9 +883,9 @@ export default function MembersPage() {
         const joinPeriodMonth = `${jY}-${String(jM).padStart(2, '0')}-01`;
         const joinDay = jD || 1;
 
-        // Record strictly before join date is invalid
+        // Record strictly before join date is invalid. Never delete one that holds a payment.
         if (fr.period_month < joinPeriodMonth) {
-          priorRecordIds.push(fr.id);
+          if (!fr.paid && Number(fr.amount_paid || 0) === 0) priorRecordIds.push(fr.id);
           return false;
         }
 

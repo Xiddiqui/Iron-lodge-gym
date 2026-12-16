@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { useCurrentUser } from '@/hooks/use-session';
 import { useRole } from '@/hooks/use-role';
 import { fetchStaffAttendanceForDate, formatMinutes, StaffDayAttendance } from '@/lib/staff-attendance';
@@ -322,18 +323,21 @@ export default function AttendancePage() {
       // Fetch latest fee status for each member present
       const memberIds = Array.from(new Set(data.map((a: any) => a.member_id).filter(Boolean)));
       if (memberIds.length > 0) {
-        const { data: feeData, error: feeErr } = await supabase
-          .from('fee_records')
-          .select('id, member_id, paid, amount, discount, amount_paid, period_month, period_end')
-          .in('member_id', memberIds)
-          .order('period_month', { ascending: false });
-
-        if (feeErr) {
+        let feeData: any[] = [];
+        try {
+          feeData = await fetchAllRows((from, to) => supabase
+            .from('fee_records')
+            .select('id, member_id, paid, amount, discount, amount_paid, period_month, period_end')
+            .in('member_id', memberIds)
+            .order('period_month', { ascending: false })
+            .order('id')
+            .range(from, to));
+        } catch (feeErr) {
           console.error('Error loading fee records for attendance:', feeErr);
         }
 
         const feeRecordsByMember: Record<string, any[]> = {};
-        (feeData || []).forEach((fr: any) => {
+        feeData.forEach((fr: any) => {
           if (!feeRecordsByMember[fr.member_id]) {
             feeRecordsByMember[fr.member_id] = [];
           }

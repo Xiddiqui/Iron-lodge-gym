@@ -254,7 +254,7 @@ export async function POST(request: Request) {
   }
 
   // Fetch all the fee records
-  const { data: feeRecords, error: fetchError } = await supabase
+  const { data: matchedRecords, error: fetchError } = await supabase
     .from('fee_records')
     .select('*')
     .in('id', resolvedFeeIds)
@@ -264,8 +264,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: fetchError.message }, { status: 500 });
   }
 
-  if (!feeRecords || feeRecords.length === 0) {
+  if (!matchedRecords || matchedRecords.length === 0) {
     return NextResponse.json({ error: 'No matching fee records found' }, { status: 404 });
+  }
+
+  // A stale screen can list a month that is already paid. Collecting it again would
+  // overwrite its payment date and take a share of the discount.
+  const feeRecords = matchedRecords.filter((r: any) => !r.paid);
+  if (feeRecords.length === 0) {
+    return NextResponse.json({ error: 'These months are already paid. Refresh the page.' }, { status: 409 });
   }
 
   // Calculate total due

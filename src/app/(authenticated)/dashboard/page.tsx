@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { useRole } from '@/hooks/use-role';
 import { formatCurrency, formatDate, formatDateTime, formatTime, formatMonthYear, getTodayLocalDateString } from '@/lib/format';
 import { useGymSettings } from '@/hooks/use-gym-settings';
@@ -430,12 +431,14 @@ export default function DashboardPage() {
       const endNextYear = month === 12 ? year + 1 : year;
       const endKey = `${endNextYear}-${String(endNextMonth).padStart(2, '0')}-01`;
 
-      const [{ data: feeData }, { data: expData }] = await Promise.all([
-        supabase
+      const [feeData, { data: expData }] = await Promise.all([
+        fetchAllRows((from, to) => supabase
           .from('fee_records')
           .select('amount, amount_paid, paid, paid_at, period_month')
           .gte('period_month', startKey)
-          .lt('period_month', endKey),
+          .lt('period_month', endKey)
+          .order('id')
+          .range(from, to)),
         supabase
           .from('expenses')
           .select('amount, expense_date')
@@ -444,7 +447,7 @@ export default function DashboardPage() {
           .lt('expense_date', endKey),
       ]);
 
-      feeData?.forEach((r) => {
+      feeData.forEach((r) => {
         const amtPaid = Number(r.amount_paid);
         const actualCollected = (!isNaN(amtPaid) && amtPaid > 0) ? amtPaid : (r.paid ? Number(r.amount) || 0 : 0);
         if (actualCollected <= 0) return;

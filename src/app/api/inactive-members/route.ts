@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createClient } from '@supabase/supabase-js';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { calculateMemberFeeStatus } from '@/lib/fee-status';
 
 function getAdminClient() {
@@ -52,10 +53,13 @@ export async function GET() {
     if (membersErr) throw membersErr;
 
     // 2. Fetch latest attendance for each member
-    const { data: attendanceRecords } = await adminClient
+    // Must be complete: a member with no check-in found here is deactivated below.
+    const attendanceRecords = await fetchAllRows((from, to) => adminClient
       .from('attendance')
       .select('member_id, check_in')
-      .order('check_in', { ascending: false });
+      .order('check_in', { ascending: false })
+      .order('id')
+      .range(from, to));
 
     // Map latest check-in per member
     const latestCheckInMap = new Map<string, string>();
@@ -68,9 +72,11 @@ export async function GET() {
     }
 
     // 3. Fetch fee records for fee status computation
-    const { data: feeRecords } = await adminClient
+    const feeRecords = await fetchAllRows((from, to) => adminClient
       .from('fee_records')
-      .select('member_id, period_month, paid, amount, amount_paid, discount, period_end');
+      .select('member_id, period_month, paid, amount, amount_paid, discount, period_end')
+      .order('id')
+      .range(from, to));
 
     const feeRecordsByMember = new Map<string, any[]>();
     if (feeRecords) {

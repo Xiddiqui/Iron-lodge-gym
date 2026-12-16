@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { useRole } from '@/hooks/use-role';
 import { useGymSettings } from '@/hooks/use-gym-settings';
 import { formatCurrency, formatDate, formatMonthYear } from '@/lib/format';
@@ -201,11 +202,13 @@ export default function ReserveAccountPage() {
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     queryFn: async () => {
-      const [feesRes, expRes, depRes] = await Promise.all([
-        supabase
+      const [allFees, expRes, depRes] = await Promise.all([
+        fetchAllRows((from, to) => supabase
           .from('fee_records')
           .select('amount, amount_paid, paid, paid_at, period_month')
-          .or('paid.eq.true,amount_paid.gt.0'),
+          .or('paid.eq.true,amount_paid.gt.0')
+          .order('id')
+          .range(from, to)),
         supabase
           .from('expenses')
           .select('amount, expense_date, is_reserve'),
@@ -214,7 +217,6 @@ export default function ReserveAccountPage() {
           .select('amount, deposit_date'),
       ]);
 
-      const allFees = feesRes.data ?? [];
       const allExpenses = expRes.data ?? [];
       const allDeposits = depRes.data ?? [];
 
